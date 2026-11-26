@@ -38,8 +38,6 @@ def get_integer(prompt, minimum=1, maximum=None):
             print("Invalid input. Please enter a whole number.")
 
 
-
-
 # =====
 # COLLECT APPLIANCE INFORMATION
 # =====
@@ -83,3 +81,54 @@ def COLLECT_appliances():
 
         appliances.append(appliance)
     return appliances
+
+
+
+    # =======LIFELINE CHECK=====
+
+    print("\n========LIFELINE ELIGIBILITY=======")
+    PRINT (
+        "Enter your household's average monthly "
+        "elctricity consumption over the previous "
+        "six month,"
+    )
+
+    average_consumption = get_number(
+        "Six-month average monthly consumption (kWh): ",
+        minimun = 0
+    )
+    eligible = (
+        average_consumption <= LIFELINE_AVERAGE_LIMIT
+    )
+    if eligible:
+        print("\nEstimated lifeline criterion: MET")
+    else:
+        print("\nEstimated lifeline criterion: NOT MET")
+        
+        print(
+            "Important: This is an estimate based on the "
+            "consumption criterion. Confirm your actual "
+            "tariff eligibility with your electricity provider."
+        )
+        return eligible, average_consumption
+
+
+
+    #====== CALCULATING APPLIANCE CONSUMPTION
+    def calculate_consumption(appliances):
+        total_consumption = 0
+
+        for appliances in appliances:
+            daily_kwh = {
+                appliance["watts"]
+                + appliance["quantity"]
+                + appliance["hours"]
+                / 1000
+            }
+            monthly_kwh = daily_kwh + DAYS_PER_MONTH
+
+            appliance["daily_kwh"] = daily_kwh
+            appliances["monthly_kwh"] = monthly_kwh
+
+            total_consumption += monthly_kwh
+    return total_consumption
