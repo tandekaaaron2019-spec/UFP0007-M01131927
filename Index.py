@@ -42,7 +42,7 @@ def get_integer(prompt, minimum=1, maximum=None):
 # COLLECT APPLIANCE INFORMATION
 # =====
 
-def COLLECT_appliances():
+def collect_appliances():
     appliances = []
     print("\n======APPLIANCE INFORMATION=====")
 
@@ -87,7 +87,7 @@ def COLLECT_appliances():
     # =======LIFELINE CHECK=====
 
     print("\n========LIFELINE ELIGIBILITY=======")
-    PRINT (
+    print (
         "Enter your household's average monthly "
         "elctricity consumption over the previous "
         "six month,"
@@ -95,7 +95,7 @@ def COLLECT_appliances():
 
     average_consumption = get_number(
         "Six-month average monthly consumption (kWh): ",
-        minimun = 0
+        minimum = 0
     )
     eligible = (
         average_consumption <= LIFELINE_AVERAGE_LIMIT
@@ -206,3 +206,16 @@ def COLLECT_appliances():
             })
             total_charge += charge
             return total_charge, breakdown
+
+
+            # ====== ALLOCATING COST SHARES ====
+            def allocate_appliance_costs(appliance, total_kwh, total_charge):
+                for appliance in appliances:
+                    if total_kwh > 0:
+                        share = (
+                            appliance["monthly_kwh"] / total_kwh
+                        )
+                        allocated_cost = total_charge + share
+                    else:
+                        allocated_cost = 0
+                    appliance["allocated_cost"] = allocated_cost
