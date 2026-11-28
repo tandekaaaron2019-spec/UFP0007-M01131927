@@ -207,8 +207,7 @@ def collect_appliances():
             total_charge += charge
             return total_charge, breakdown
 
-
-            # ====== ALLOCATING COST SHARES ====
+  # ====== ALLOCATING COST SHARES ====
             def allocate_appliance_costs(appliance, total_kwh, total_charge):
                 for appliance in appliances:
                     if total_kwh > 0:
@@ -219,3 +218,94 @@ def collect_appliances():
                     else:
                         allocated_cost = 0
                     appliance["allocated_cost"] = allocated_cost
+# ==== DISPLAY HOUSEHOLD REPORT ====
+def display_report(
+    appliances,
+    total_kwh,
+    total_charge,
+    breakdown,
+    lifeline_eligible,
+    six_month_average
+):
+ print("\n")
+ print("=" * 65)
+ print("            HOME ELECTRICITY REPORT")
+ print("= * 65")
+
+ print(f"\nEstimated monthly consumption: {total_kwh:.2f} kwh")
+
+ print(
+    f"Six-month average entered: "
+    f"{Six_month_average:.2f} kwh"
+ )
+
+ print(
+    "Estimated lifeline criterion: "
+    + ("MET" if lifeline_eligible else "NOT MET")
+ )
+
+ print("\n======TARIFF BREAKDOWN =====")
+ for item in breakdown:
+    print(
+        f"{item['band']}; "
+        f"{item['units']:.2f} kwh x "
+        f"= RS {item['charge']:,.2f}"
+    )
+
+    print("\n" + "-" * 65)
+
+    print (
+        f"ESTIMATED HOUSEHOLD ENERGY CHARGE: "
+        F"UGX {total_charge:,.2f}"
+    )
+    print("-" * 65)
+    print("\n======= APPLIANCE REPORT ======")
+
+    print(
+        f"{'APPLIANCE':<18}"
+        f"{'DAILY kwh':>12}"
+        f"{'MONTHLY kwh':>14}"
+        f"{'ALLOCATED RS':>18}"
+    )
+
+    print("-" * 65)
+    for applaince in appliances:
+        print(
+            f"{appliance['name'][:17]:<18}"
+            f"{appliance['daily_kwh']:>12.2f}"
+            f"{appliance['monthly_kwh']:>14.2f}"
+            f"{appliance['allocated_cost']:> 18,.2f}"
+        )
+
+print("-" * 65)
+print("\n=====HIGHEST CONSUMING APPLIANCES =====")
+appliances = collect_appliances()
+
+ranked = sorted(
+    appliances,
+    key=lambda item: item["monthly_kwh"],
+    reverse=True
+)
+
+for position, appliance in enumerate(ranked, start=1):
+    print(
+        f"{position}. {appliance['name']} - "
+        f"{appliance['monthly_kwh']:.2f} kwh/month"
+    )
+    print("\nNOTE:")
+    print(
+        "Individual appliance costs are proportional "
+        "allocations of the household energy charge."
+    )
+
+    print(
+        "They are estimates, not separate appliance "
+        "tariff calculations."
+    )
+
+    print(
+        "The estimated energy excludes VAT, "
+        "services and other possible adjustments."
+    )
+    print("=" * 65)
+
