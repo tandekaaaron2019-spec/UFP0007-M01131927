@@ -378,7 +378,6 @@ def save_report(
                 "",
                 "",
             ])
-
     print(f"\nReport successfully saved as: {filename}")
 
 
