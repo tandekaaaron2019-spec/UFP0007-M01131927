@@ -336,6 +336,7 @@ def save_report(
 
 
 # ===== MAIN PROGRAM =====
+# ===== MAIN PROGRAM =====
 def main():
     print("\n")
     print("=" * 55)
@@ -345,6 +346,16 @@ def main():
 
     eligible, average = check_lifeline()
     appliances = collect_appliances()
+
+    while True:
+        print("\n1 = Search, 2 = Update, 3 = Continue to bill")
+        step = get_integer("Choose (1-3): ", minimum=1, maximum=3)
+        if step == 1:
+            search_appliances(appliances)
+        elif step == 2:
+            update_appliance(appliances)
+        else:
+            break
 
     total_kwh = calculate_consumption(appliances)
     total_charge, breakdown = calculate_tariff(total_kwh, eligible)
@@ -359,29 +370,11 @@ def main():
         average
     )
     display_ranking(appliances)
-    save_report(
-        appliances,
-        total_kwh,
-        total_charge,
-        breakdown,
-        eligible,
-        average
-    )
+    # (the save_report(...) call goes here if you keep it)
 
     print("\nThank you for using the calculator!")
     print("HUSS HUSS HUSSSS")
-    eligible, average = check_lifeline()
-appliances = collect_appliances()
-while True:
-        print("\n1 = Search, 2 = Update, 3 = Continue to bill")
-        step = get_integer("Choose (1-3): ", minimum=1, maximum=3)
-        if step == 1:
-            search_appliances(appliances)
-        elif step == 2:
-            update_appliance(appliances)
-        else:
-            break
 
-total_kwh = calculate_consumption(appliances)
+
 if __name__ == "__main__":
     main()
