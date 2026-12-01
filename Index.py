@@ -1,19 +1,11 @@
 import csv
 from datetime import datetime
+from Calculations import calculate_consumption, calculate_tariff
+from Appliances import Appliance, Refrigerator, Lighting
 
-# ===== TARIFF CONFIGURATION =====
-DAYS_PER_MONTH = 30
 CURRENCY = "Rs"
-
-LIFELINE_RATE = 250.0
-STANDARD_RATE = 779.0
-COOKING_RATE = 412.0
-
-LIFELINE_UNITS = 15
-STANDARD_BAND_END = 80
-COOKING_BAND_END = 150
-
 LIFELINE_AVERAGE_LIMIT = 100.00
+
 
 
 # ===== INPUT VALIDATION FUNCTIONS =====
@@ -64,10 +56,10 @@ def collect_appliances():
             print("Appliance name cannot be empty.")
             name = input("Enter appliance name: ").strip()
 
-        watts = get_number(
-            "Enter power rating in watts: ",
-            minimum=0.01
-        )
+        print("Type: 1 = General, 2 = Refrigerator, 3 = Lighting")
+        kind = get_integer("Choose type (1-3): ", minimum=1, maximum=3)
+
+        watts = get_number("Enter power rating in watts: ", minimum=0.01)
         quantity = get_integer("Enter quantity: ")
         hours = get_number(
             "Enter estimated operating hours per day: ",
@@ -75,16 +67,15 @@ def collect_appliances():
             maximum=24
         )
 
-        appliance = {
-            "name": name,
-            "watts": watts,
-            "quantity": quantity,
-            "hours": hours
-        }
+        if kind == 2:
+            appliance = Refrigerator(name, watts, quantity, hours)
+        elif kind == 3:
+            appliance = Lighting(name, watts, quantity, hours)
+        else:
+            appliance = Appliance(name, watts, quantity, hours)
+
         appliances.append(appliance)
-
     return appliances
-
 
 # ===== LIFELINE CHECK =====
 def check_lifeline():
@@ -114,96 +105,15 @@ def check_lifeline():
     return eligible, average_consumption
 
 
-# ===== CALCULATING APPLIANCE CONSUMPTION =====
-def calculate_consumption(appliances):
-    total_consumption = 0
-
-    for appliance in appliances:
-        daily_kwh = (
-            appliance["watts"]
-            * appliance["quantity"]
-            * appliance["hours"]
-            / 1000
-        )
-        monthly_kwh = daily_kwh * DAYS_PER_MONTH
-
-        appliance["daily_kwh"] = daily_kwh
-        appliance["monthly_kwh"] = monthly_kwh
-
-        total_consumption += monthly_kwh
-
-    return total_consumption
-
-
-# ===== CALCULATING PROGRESSIVE BILL =====
-def calculate_tariff(total_kwh, lifeline_eligible):
-    remaining = total_kwh
-    breakdown = []
-    total_charge = 0
-
-    if lifeline_eligible:
-        first_band_units = min(remaining, LIFELINE_UNITS)
-        charge = first_band_units * LIFELINE_RATE
-        breakdown.append({
-            "band": "First 15 units - Lifeline",
-            "units": first_band_units,
-            "rate": LIFELINE_RATE,
-            "charge": charge
-        })
-        total_charge += charge
-        remaining -= first_band_units
-
-        second_band_capacity = STANDARD_BAND_END - LIFELINE_UNITS
-    else:
-        second_band_capacity = STANDARD_BAND_END
-
-    second_band_units = min(remaining, second_band_capacity)
-    charge = second_band_units * STANDARD_RATE
-    breakdown.append({
-        "band": "Standard band",
-        "units": second_band_units,
-        "rate": STANDARD_RATE,
-        "charge": charge
-    })
-    total_charge += charge
-    remaining -= second_band_units
-
-    cooking_band_capacity = COOKING_BAND_END - STANDARD_BAND_END
-    cooking_band_units = min(remaining, cooking_band_capacity)
-    charge = cooking_band_units * COOKING_RATE
-    breakdown.append({
-        "band": "Cooking band",
-        "units": cooking_band_units,
-        "rate": COOKING_RATE,
-        "charge": charge
-    })
-    total_charge += charge
-    remaining -= cooking_band_units
-
-    if remaining > 0:
-        charge = remaining * STANDARD_RATE
-        breakdown.append({
-            "band": "Above 150 units",
-            "units": remaining,
-            "rate": STANDARD_RATE,
-            "charge": charge
-        })
-        total_charge += charge
-
-    return total_charge, breakdown
-
 
 # ===== ALLOCATING COST SHARES =====
 def allocate_appliance_costs(appliances, total_kwh, total_charge):
     for appliance in appliances:
         if total_kwh > 0:
-            share = appliance["monthly_kwh"] / total_kwh
-            allocated_cost = total_charge * share
+            share = appliance.monthly_kwh() / total_kwh
+            appliance.allocated_cost = total_charge * share
         else:
-            allocated_cost = 0
-        appliance["allocated_cost"] = allocated_cost
-
-
+            appliance.allocated_cost = 0
 # ===== DISPLAY HOUSEHOLD REPORT =====
 def display_report(
     appliances,
@@ -251,27 +161,26 @@ def display_report(
 
     for appliance in appliances:
         print(
-            f"{appliance['name'][:17]:<18}"
-            f"{appliance['daily_kwh']:>12.2f}"
-            f"{appliance['monthly_kwh']:>14.2f}"
-            f"{appliance['allocated_cost']:>18,.2f}"
+            f"{appliance.name[:17]:<18}"
+            f"{appliance.daily_kwh():>12.2f}"
+            f"{appliance.monthly_kwh():>14.2f}"
+            f"{appliance.allocated_cost:>18,.2f}"
         )
     print("-" * 65)
-
 
 def display_ranking(appliances):
     print("\n===== HIGHEST CONSUMING APPLIANCES =====")
 
     ranked = sorted(
         appliances,
-        key=lambda item: item["monthly_kwh"],
+        key=lambda item: item.monthly_kwh(),
         reverse=True
     )
 
     for position, appliance in enumerate(ranked, start=1):
         print(
-            f"{position}. {appliance['name']} - "
-            f"{appliance['monthly_kwh']:.2f} kWh/month"
+            f"{position}. {appliance.name} - "
+            f"{appliance.monthly_kwh():.2f} kWh/month"
         )
 
     print("\nNOTE:")
@@ -356,14 +265,14 @@ def save_report(
         for appliance in appliances:
             writer.writerow([
                 "Appliance",
-                appliance["name"],
-                round(appliance["daily_kwh"], 3),
-                round(appliance["monthly_kwh"], 3),
+                appliance.name,
+                round(appliance.daily_kwh(), 3),
+                round(appliance.monthly_kwh(), 3),
                 "",
-                round(appliance["allocated_cost"], 2),
-                appliance["quantity"],
-                appliance["watts"],
-                appliance["hours"],
+                round(appliance.allocated_cost, 2),
+                appliance.quantity,
+                appliance.watts,
+                appliance.hours,
             ])
 
         for item in breakdown:
@@ -416,6 +325,48 @@ def main():
 
     print("\nThank you for using the calculator!")
     print("HUSS HUSS HUSSSS")
+    # ===== SEARCH APPLIANCES =====
+def search_appliances(appliances):
+    """Show every appliance whose name contains the search text."""
+    term = input("Search by name: ").strip().lower()
+    matches = [a for a in appliances if term in a.name.lower()]
+
+    if not matches:
+        print("No appliance found.")
+        return
+
+    for appliance in matches:
+        print(appliance.describe())
+
+
+# ===== UPDATE AN APPLIANCE =====
+def update_appliance(appliances):
+    """Pick an appliance and change one field through its validating setter."""
+    if not appliances:
+        print("No appliances to update.")
+        return
+
+    for number, appliance in enumerate(appliances, start=1):
+        print(f"{number}. {appliance.name}")
+    choice = get_integer("Number to update: ", minimum=1, maximum=len(appliances))
+    appliance = appliances[choice - 1]
+
+    print("1 = Name, 2 = Watts, 3 = Quantity, 4 = Hours")
+    field = get_integer("What to change (1-4): ", minimum=1, maximum=4)
+
+    try:
+        if field == 1:
+            appliance.name = input("New name: ")
+        elif field == 2:
+            appliance.watts = get_number("New watts: ", minimum=0.01)
+        elif field == 3:
+            appliance.quantity = get_integer("New quantity: ")
+        else:
+            appliance.hours = get_number("New hours: ", minimum=0, maximum=24)
+    except ValueError as error:
+        print(f"Could not update: {error}")   # the setter rejected it
+    else:
+        print("Updated.")
 
 
 if __name__ == "__main__":
