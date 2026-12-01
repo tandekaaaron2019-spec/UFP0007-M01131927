@@ -7,6 +7,51 @@ CURRENCY = "Rs"
 LIFELINE_AVERAGE_LIMIT = 100.00
 
 
+ # ===== SEARCH APPLIANCES =====
+def search_appliances(appliances):
+    """Show every appliance whose name contains the search text."""
+    term = input("Search by name: ").strip().lower()
+    matches = [a for a in appliances if term in a.name.lower()]
+
+    if not matches:
+        print("No appliance found.")
+        return
+
+    for appliance in matches:
+        print(appliance.describe())
+
+
+# ===== UPDATE AN APPLIANCE =====
+def update_appliance(appliances):
+    """Pick an appliance and change one field through its validating setter."""
+    if not appliances:
+        print("No appliances to update.")
+        return
+
+    for number, appliance in enumerate(appliances, start=1):
+        print(f"{number}. {appliance.name}")
+    choice = get_integer("Number to update: ", minimum=1, maximum=len(appliances))
+    appliance = appliances[choice - 1]
+
+    print("1 = Name, 2 = Watts, 3 = Quantity, 4 = Hours")
+    field = get_integer("What to change (1-4): ", minimum=1, maximum=4)
+
+    try:
+        if field == 1:
+            appliance.name = input("New name: ")
+        elif field == 2:
+            appliance.watts = get_number("New watts: ", minimum=0.01)
+        elif field == 3:
+            appliance.quantity = get_integer("New quantity: ")
+        else:
+            appliance.hours = get_number("New hours: ", minimum=0, maximum=24)
+    except ValueError as error:
+        print(f"Could not update: {error}")   # the setter rejected it
+    else:
+        print("Updated.")
+
+
+
 
 # ===== INPUT VALIDATION FUNCTIONS =====
 def get_number(prompt, minimum=0, maximum=None):
@@ -325,49 +370,18 @@ def main():
 
     print("\nThank you for using the calculator!")
     print("HUSS HUSS HUSSSS")
-    # ===== SEARCH APPLIANCES =====
-def search_appliances(appliances):
-    """Show every appliance whose name contains the search text."""
-    term = input("Search by name: ").strip().lower()
-    matches = [a for a in appliances if term in a.name.lower()]
-
-    if not matches:
-        print("No appliance found.")
-        return
-
-    for appliance in matches:
-        print(appliance.describe())
-
-
-# ===== UPDATE AN APPLIANCE =====
-def update_appliance(appliances):
-    """Pick an appliance and change one field through its validating setter."""
-    if not appliances:
-        print("No appliances to update.")
-        return
-
-    for number, appliance in enumerate(appliances, start=1):
-        print(f"{number}. {appliance.name}")
-    choice = get_integer("Number to update: ", minimum=1, maximum=len(appliances))
-    appliance = appliances[choice - 1]
-
-    print("1 = Name, 2 = Watts, 3 = Quantity, 4 = Hours")
-    field = get_integer("What to change (1-4): ", minimum=1, maximum=4)
-
-    try:
-        if field == 1:
-            appliance.name = input("New name: ")
-        elif field == 2:
-            appliance.watts = get_number("New watts: ", minimum=0.01)
-        elif field == 3:
-            appliance.quantity = get_integer("New quantity: ")
+    eligible, average = check_lifeline()
+appliances = collect_appliances()
+while True:
+        print("\n1 = Search, 2 = Update, 3 = Continue to bill")
+        step = get_integer("Choose (1-3): ", minimum=1, maximum=3)
+        if step == 1:
+            search_appliances(appliances)
+        elif step == 2:
+            update_appliance(appliances)
         else:
-            appliance.hours = get_number("New hours: ", minimum=0, maximum=24)
-    except ValueError as error:
-        print(f"Could not update: {error}")   # the setter rejected it
-    else:
-        print("Updated.")
+            break
 
-
+total_kwh = calculate_consumption(appliances)
 if __name__ == "__main__":
     main()
