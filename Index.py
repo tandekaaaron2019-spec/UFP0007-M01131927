@@ -11,7 +11,7 @@ from Calculations import (
     STANDARD_BAND_END,
     COOKING_BAND_END,
 )
-from Appliances import Appliance
+from Appliances import Appliance, Refrigerator, Lighting
 
 CURRENCY = "Rs"
 LIFELINE_AVERAGE_LIMIT = 1000.00
@@ -58,6 +58,16 @@ def get_integer(prompt, minimum=1, maximum=None, default=None):
         return value
 
 
+# ===== APPLIANCE FACTORY =====
+def make_appliance(name, watts, quantity, hours):
+    lowered = name.casefold()
+    if "fridge" in lowered or "refrigerator" in lowered:
+        return Refrigerator(name, watts, quantity, hours)
+    if "light" in lowered or "bulb" in lowered:
+        return Lighting(name, watts, quantity, hours)
+    return Appliance(name, watts, quantity, hours)
+
+
 # ===== COLLECT APPLIANCE INFORMATION =====
 def collect_appliances():
     appliances = []
@@ -82,7 +92,7 @@ def collect_appliances():
             minimum=0,
             maximum=24,
         )
-        appliances.append(Appliance(name, watts, quantity, hours))
+        appliances.append(make_appliance(name, watts, quantity, hours))
 
     return appliances
 
@@ -368,7 +378,7 @@ def manage_appliances(appliance_catalog):
                 minimum=0,
                 maximum=24,
             )
-            appliance_catalog[key] = Appliance(name, watts, quantity, hours)
+            appliance_catalog[key] = make_appliance(name, watts, quantity, hours)
             print(f"Added {name}.")
 
         elif choice == 2:
