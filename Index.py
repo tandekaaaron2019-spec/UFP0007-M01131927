@@ -1,87 +1,61 @@
 import csv
 from datetime import datetime
-from Calculations import calculate_consumption, calculate_tariff
-from Appliances import Appliance, Refrigerator, Lighting
+
+from Calculations import (
+    calculate_consumption,
+    calculate_tariff,
+    LIFELINE_RATE,
+    STANDARD_RATE,
+    COOKING_RATE,
+    LIFELINE_UNITS,
+    STANDARD_BAND_END,
+    COOKING_BAND_END,
+)
+from Appliances import Appliance
 
 CURRENCY = "Rs"
-LIFELINE_AVERAGE_LIMIT = 100.00
-
-
- # ===== SEARCH APPLIANCES =====
-def search_appliances(appliances):
-    """Show every appliance whose name contains the search text."""
-    term = input("Search by name: ").strip().lower()
-    matches = [a for a in appliances if term in a.name.lower()]
-
-    if not matches:
-        print("No appliance found.")
-        return
-
-    for appliance in matches:
-        print(appliance.describe())
-
-
-# ===== UPDATE AN APPLIANCE =====
-def update_appliance(appliances):
-    """Pick an appliance and change one field through its validating setter."""
-    if not appliances:
-        print("No appliances to update.")
-        return
-
-    for number, appliance in enumerate(appliances, start=1):
-        print(f"{number}. {appliance.name}")
-    choice = get_integer("Number to update: ", minimum=1, maximum=len(appliances))
-    appliance = appliances[choice - 1]
-
-    print("1 = Name, 2 = Watts, 3 = Quantity, 4 = Hours")
-    field = get_integer("What to change (1-4): ", minimum=1, maximum=4)
-
-    try:
-        if field == 1:
-            appliance.name = input("New name: ")
-        elif field == 2:
-            appliance.watts = get_number("New watts: ", minimum=0.01)
-        elif field == 3:
-            appliance.quantity = get_integer("New quantity: ")
-        else:
-            appliance.hours = get_number("New hours: ", minimum=0, maximum=24)
-    except ValueError as error:
-        print(f"Could not update: {error}")   # the setter rejected it
-    else:
-        print("Updated.")
-
-
+LIFELINE_AVERAGE_LIMIT = 1000.00
 
 
 # ===== INPUT VALIDATION FUNCTIONS =====
-def get_number(prompt, minimum=0, maximum=None):
+def get_number(prompt, minimum=0, maximum=None, default=None):
+    """Ask for a number. If default is given, pressing Enter keeps it."""
     while True:
+        raw = input(prompt).strip()
+        if raw == "" and default is not None:
+            return default
         try:
-            value = float(input(prompt))
-            if value < minimum:
-                print(f"Enter a value of at least {minimum}.")
-                continue
-            if maximum is not None and value > maximum:
-                print(f"Enter a value no greater than {maximum}.")
-                continue
-            return value
+            value = float(raw)
         except ValueError:
             print("Invalid input. Please enter a number.")
+            continue
+        if value < minimum:
+            print(f"Enter a value of at least {minimum}.")
+            continue
+        if maximum is not None and value > maximum:
+            print(f"Enter a value no greater than {maximum}.")
+            continue
+        return value
 
 
-def get_integer(prompt, minimum=1, maximum=None):
+def get_integer(prompt, minimum=1, maximum=None, default=None):
+    """Ask for a whole number. If default is given, pressing Enter keeps it."""
     while True:
+        raw = input(prompt).strip()
+        if raw == "" and default is not None:
+            return default
         try:
-            value = int(input(prompt))
-            if value < minimum:
-                print(f"Enter a whole number of at least {minimum}.")
-                continue
-            if maximum is not None and value > maximum:
-                print(f"Enter a whole number no greater than {maximum}.")
-                continue
-            return value
+            value = int(raw)
         except ValueError:
             print("Invalid input. Please enter a whole number.")
+            continue
+        if value < minimum:
+            print(f"Enter a whole number of at least {minimum}.")
+            continue
+        if maximum is not None and value > maximum:
+            print(f"Enter a whole number no greater than {maximum}.")
+            continue
+        return value
 
 
 # ===== COLLECT APPLIANCE INFORMATION =====
@@ -101,54 +75,43 @@ def collect_appliances():
             print("Appliance name cannot be empty.")
             name = input("Enter appliance name: ").strip()
 
-        print("Type: 1 = General, 2 = Refrigerator, 3 = Lighting")
-        kind = get_integer("Choose type (1-3): ", minimum=1, maximum=3)
-
         watts = get_number("Enter power rating in watts: ", minimum=0.01)
         quantity = get_integer("Enter quantity: ")
         hours = get_number(
             "Enter estimated operating hours per day: ",
             minimum=0,
-            maximum=24
+            maximum=24,
         )
+        appliances.append(Appliance(name, watts, quantity, hours))
 
-        if kind == 2:
-            appliance = Refrigerator(name, watts, quantity, hours)
-        elif kind == 3:
-            appliance = Lighting(name, watts, quantity, hours)
-        else:
-            appliance = Appliance(name, watts, quantity, hours)
-
-        appliances.append(appliance)
     return appliances
+
 
 # ===== LIFELINE CHECK =====
 def check_lifeline():
     print("\n======== LIFELINE ELIGIBILITY ========")
     print(
         "Enter your household's average monthly "
-        "electricity consumption over the previous "
-        "six months."
+        "electricity consumption over the last six months."
     )
 
     average_consumption = get_number(
         "Six-month average monthly consumption (kWh): ",
-        minimum=0
+        minimum=0,
     )
     eligible = average_consumption <= LIFELINE_AVERAGE_LIMIT
 
     if eligible:
-        print("\nEstimated lifeline criterion: MET")
+        print("\nEstimated lifeline criteria: MET")
     else:
-        print("\nEstimated lifeline criterion: NOT MET")
+        print("\nEstimated lifeline criteria: NOT MET")
 
     print(
-        "Important: This is an estimate based on the "
-        "consumption criterion. Confirm your actual "
-        "tariff eligibility with your electricity provider."
+        "Important: This is an estimate based on your average "
+        "consumption only. Your actual eligibility is decided by "
+        "your electricity provider."
     )
     return eligible, average_consumption
-
 
 
 # ===== ALLOCATING COST SHARES =====
@@ -159,6 +122,8 @@ def allocate_appliance_costs(appliances, total_kwh, total_charge):
             appliance.allocated_cost = total_charge * share
         else:
             appliance.allocated_cost = 0
+
+
 # ===== DISPLAY HOUSEHOLD REPORT =====
 def display_report(
     appliances,
@@ -166,12 +131,10 @@ def display_report(
     total_charge,
     breakdown,
     lifeline_eligible,
-    six_month_average
+    six_month_average,
 ):
     print("\n")
-    print("=" * 65)
     print("            HOME ELECTRICITY REPORT")
-    print("=" * 65)
 
     print(f"\nEstimated monthly consumption: {total_kwh:.2f} kWh")
     print(f"Six-month average entered: {six_month_average:.2f} kWh")
@@ -187,8 +150,6 @@ def display_report(
             f"{item['units']:.2f} kWh x {item['rate']:.2f} "
             f"= {CURRENCY} {item['charge']:,.2f}"
         )
-
-    print("\n" + "-" * 65)
     print(
         f"ESTIMATED HOUSEHOLD ENERGY CHARGE: "
         f"{CURRENCY} {total_charge:,.2f}"
@@ -213,13 +174,14 @@ def display_report(
         )
     print("-" * 65)
 
+
 def display_ranking(appliances):
     print("\n===== HIGHEST CONSUMING APPLIANCES =====")
 
     ranked = sorted(
         appliances,
         key=lambda item: item.monthly_kwh(),
-        reverse=True
+        reverse=True,
     )
 
     for position, appliance in enumerate(ranked, start=1):
@@ -251,7 +213,7 @@ def save_report(
     total_charge,
     breakdown,
     lifeline_eligible,
-    six_month_average
+    six_month_average,
 ):
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     filename = f"electricity_report_{timestamp}.csv"
@@ -331,31 +293,19 @@ def save_report(
                 "",
                 "",
                 "",
-            ])  
+            ])
+
     print(f"\nReport successfully saved as: {filename}")
 
 
-# ===== MAIN PROGRAM =====
-# ===== MAIN PROGRAM =====
-def main():
+# ===== MENU ACTIONS =====
+def run_calculator():
     print("\n")
-    print("=" * 55)
     print("   HOME ELECTRICITY CONSUMPTION CALCULATOR")
-    print("                TANDECODE")
-    print("=" * 55)
+    print("=" * 45)
 
     eligible, average = check_lifeline()
     appliances = collect_appliances()
-
-    while True:
-        print("\n1 = Search, 2 = Update, 3 = Continue to bill")
-        step = get_integer("Choose (1-3): ", minimum=1, maximum=3)
-        if step == 1:
-            search_appliances(appliances)
-        elif step == 2:
-            update_appliance(appliances)
-        else:
-            break
 
     total_kwh = calculate_consumption(appliances)
     total_charge, breakdown = calculate_tariff(total_kwh, eligible)
@@ -367,13 +317,167 @@ def main():
         total_charge,
         breakdown,
         eligible,
-        average
+        average,
     )
     display_ranking(appliances)
-    # (the save_report(...) call goes here if you keep it)
 
-    print("\nThank you for using the calculator!")
-    print("HUSS HUSS HUSSSS")
+    save = input("\nSave this report to CSV? (y/n): ").strip().lower()
+    if save == "y":
+        save_report(
+            appliances,
+            total_kwh,
+            total_charge,
+            breakdown,
+            eligible,
+            average,
+        )
+
+
+def print_appliance(appliance):
+    print(
+        f"{appliance.name}: {appliance.watts:g} W, "
+        f"quantity {appliance.quantity}, "
+        f"{appliance.hours:g} hours/day"
+    )
+
+
+def manage_appliances(appliance_catalog):
+    while True:
+        print("\n====== APPLIANCE LIST ======")
+        print("1. Add appliance")
+        print("2. View appliances")
+        print("3. Update appliance")
+        print("4. Search appliances")
+        print("5. Return to main menu")
+        choice = get_integer("Choose an option: ", minimum=1, maximum=5)
+
+        if choice == 1:
+            name = input("Enter appliance name: ").strip()
+            if not name:
+                print("Appliance name cannot be empty.")
+                continue
+            key = name.casefold()
+            if key in appliance_catalog:
+                print("That appliance is already in the list.")
+                continue
+
+            watts = get_number("Enter power rating in watts: ", minimum=0.01)
+            quantity = get_integer("Enter quantity: ")
+            hours = get_number(
+                "Enter estimated operating hours per day: ",
+                minimum=0,
+                maximum=24,
+            )
+            appliance_catalog[key] = Appliance(name, watts, quantity, hours)
+            print(f"Added {name}.")
+
+        elif choice == 2:
+            if not appliance_catalog:
+                print("The appliance list is empty.")
+            else:
+                for appliance in appliance_catalog.values():
+                    print_appliance(appliance)
+
+        elif choice == 3:
+            search_name = input("Enter the appliance name to update: ").strip()
+            key = search_name.casefold()
+            appliance = appliance_catalog.get(key)
+            if appliance is None:
+                print("Appliance not found.")
+                continue
+
+            new_name = input(
+                f"New name [{appliance.name}] (Enter to keep): "
+            ).strip()
+            new_key = new_name.casefold()
+            if new_name and new_key != key and new_key in appliance_catalog:
+                print("An appliance with that name already exists.")
+                continue
+
+            new_watts = get_number(
+                f"New power rating in watts [{appliance.watts:g}] "
+                "(Enter to keep): ",
+                minimum=0.01,
+                default=appliance.watts,
+            )
+            new_quantity = get_integer(
+                f"New quantity [{appliance.quantity}] (Enter to keep): ",
+                default=appliance.quantity,
+            )
+            new_hours = get_number(
+                f"New hours per day [{appliance.hours:g}] (Enter to keep): ",
+                minimum=0,
+                maximum=24,
+                default=appliance.hours,
+            )
+
+            if new_name:
+                appliance.name = new_name
+                del appliance_catalog[key]
+                appliance_catalog[new_key] = appliance
+            appliance.watts = new_watts
+            appliance.quantity = new_quantity
+            appliance.hours = new_hours
+            print(f"Updated {appliance.name}.")
+
+        elif choice == 4:
+            query = input("Search appliance name: ").strip().casefold()
+            matches = [
+                appliance
+                for key, appliance in appliance_catalog.items()
+                if query in key
+            ]
+            if matches:
+                for appliance in matches:
+                    print_appliance(appliance)
+            else:
+                print("No matching appliances found.")
+
+        else:
+            break
+
+
+def display_tariff_information():
+    print("\n====== TARIFF INFORMATION ======")
+    print(
+        f"Lifeline: first {LIFELINE_UNITS} units at "
+        f"{CURRENCY} {LIFELINE_RATE:.2f}"
+    )
+    print(
+        f"Standard: up to {STANDARD_BAND_END} units at "
+        f"{CURRENCY} {STANDARD_RATE:.2f}"
+    )
+    print(
+        f"Cooking: {STANDARD_BAND_END + 1}-{COOKING_BAND_END} units at "
+        f"{CURRENCY} {COOKING_RATE:.2f}"
+    )
+    print(
+        f"Above {COOKING_BAND_END} units: "
+        f"{CURRENCY} {STANDARD_RATE:.2f} per unit"
+    )
+    print("Rates are estimates and exclude VAT, services, and other adjustments.")
+
+
+# ===== MAIN PROGRAM =====
+def main():
+    appliance_catalog = {}
+    while True:
+        print("\n====== HOME ELECTRICITY MENU ======")
+        print("1. Calculate household consumption and charge")
+        print("2. View tariff information")
+        print("3. Manage appliance list")
+        print("4. Exit")
+        choice = get_integer("Choose an option: ", minimum=1, maximum=4)
+
+        if choice == 1:
+            run_calculator()
+        elif choice == 2:
+            display_tariff_information()
+        elif choice == 3:
+            manage_appliances(appliance_catalog)
+        else:
+            print("Thank you for using the calculator")
+            break
 
 
 if __name__ == "__main__":

@@ -1,8 +1,0 @@
-Record Type,Name,Daily kWh,Monthly kWh,Rate Rs,Estimated Charge Rs,Quantity,Watts,Hours per day
-Household Summary,Total consumption,,45.58,,35503.7,,,
-Eligibility,Estimated lifeline criterion,,,,NOT MET,,,
-Historical Average,Six-month monthly average,,200.0,,,,,
-Appliance,TV,0.559,16.776,,13068.5,1,233.0,6.0
-Appliance,fridge,0.96,28.8,,22435.2,1,100.0,24.0
-Tariff Band,Standard band,,45.576,779.0,35503.7,,,
-Tariff Band,Cooking band,,0.0,412.0,0.0,,,
